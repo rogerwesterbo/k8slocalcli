@@ -91,7 +91,7 @@ API channel, install methods, ...).
 ## Apps
 
 Install a catalog of apps into a cluster — MetalLB, metrics-server,
-cert-manager, local-path, NFS, Longhorn, Flux, Argo CD, Crossplane,
+cert-manager, local-path, NFS, Longhorn, Trident, Flux, Argo CD, Crossplane,
 KubeVirt, CDI, CloudNativePG, Valkey, OpenBao, Keycloak, Trivy Operator,
 kube-prometheus-stack, k8sdockside and nyancat — or a preset bundle of them:
 

@@ -169,6 +169,16 @@ func Dependants(ctx context.Context, env *Env, app App, removing map[string]bool
 		listDeletedWith("virtualmachineinstances.kubevirt.io", "VirtualMachine")
 	case cdiApp.Name:
 		listDeletedWith("datavolumes.cdi.kubevirt.io", "")
+	case tridentApp.Name:
+		listOthers(tridentBackendCRD, tridentNamespace)
+		// Volumes it provisioned could no longer be attached, resized or
+		// deleted.
+		if rows, err := env.kubectlQuiet(ctx, "get", "pv", "-o",
+			`jsonpath={range .items[?(@.spec.csi.driver=="`+tridentProvisioner+`")]}{.metadata.name}{"\n"}{end}`); err == nil {
+			for _, pv := range strings.Fields(rows) {
+				out = append(out, "PersistentVolume "+pv+" is provisioned by it")
+			}
+		}
 	case certManagerApp.Name:
 		if env.exists(ctx, GatewayNamespace, "certificates.cert-manager.io/"+TLSSecretName) {
 			out = append(out, "the gateway's verified HTTPS certificate is issued by it")

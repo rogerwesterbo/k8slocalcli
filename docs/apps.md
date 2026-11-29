@@ -93,6 +93,15 @@ the exported data on the server pod's node; production on a 20Gi volume.
 Talos nodes running in Docker do not have — you are asked before trying. Meant
 for real clusters (`--context`). Replicas: 1 (dev) / 3 (production).
 
+**trident** — NetApp Trident, the CSI driver (`csi.trident.netapp.io`) for
+ONTAP, Azure NetApp Files, Google Cloud NetApp Volumes and other NetApp storage,
+installed through its operator. It provisions nothing on its own: add a
+`TridentBackendConfig` (plus a credentials Secret) in namespace `trident` for a
+storage system the nodes can reach, then a StorageClass with that provisioner
+([backends](https://docs.netapp.com/us-en/trident/trident-use/backends.html)).
+Useful locally to try the operator and your manifests; real volumes need a
+NetApp system on the network. Autosupport is off. Same in dev and production.
+
 ### GitOps
 
 **flux** — Flux, for `<app>:flux` and your own `GitRepository`/`Kustomization`s.
@@ -272,13 +281,17 @@ uninstalled, or its manifest is deleted.
   `VirtualMachine` or `DataVolume` in the cluster, so uninstalling is refused
   while any exist. Even with `--force`, KubeVirt refuses while a VM is running
   and CDI while a DataVolume exists.
+- **trident** is refused while `TridentBackendConfig`s or volumes it
+  provisioned exist (they could no longer be attached or deleted). Its
+  `TridentNode`/`TridentVersion` objects stay in namespace `trident` for a
+  re-install until you `--purge`.
 - **Never touched**: installs k8slocalcli did not make, such as kind's own
   local-path-provisioner. They are listed in the form but cannot be selected.
 
 ## kind and Talos differences
 
 - Talos enforces Pod Security `baseline`; apps that need host access (local-path,
-  NFS, Longhorn, MetalLB, kube-prometheus-stack, Trivy, KubeVirt) get their namespace
+  NFS, Longhorn, Trident, MetalLB, kube-prometheus-stack, Trivy, KubeVirt) get their namespace
   labelled `privileged` automatically. If one was installed without the labels
   (by an older k8slocalcli), the next `app install` adds them — otherwise, for
   example, a new app's volume stays Pending because local-path's helper pod is

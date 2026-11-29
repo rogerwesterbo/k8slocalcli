@@ -245,3 +245,158 @@ func longhornPreflight(ctx context.Context, env *Env) error {
 	}
 	return nil
 }
+
+// Trident pins: chart 100.2610.2 ships Trident 26.10.2. The chart installs
+// only the operator and a TridentOrchestrator, from which the operator then
+// deploys the CSI controller (Deployment) and node plugin (DaemonSet) — so
+// their images (netapp/trident, the registry.k8s.io CSI sidecars) are picked
+// at runtime and only partly seen by TestImageArchAudit; trident,
+// trident-operator and trident-autosupport have amd64 + arm64 builds for
+// 26.10.2 (checked with `docker manifest inspect`).
+const (
+	tridentAppName      = "trident"
+	tridentVersion      = "26.10.2"
+	tridentChartVersion = "100.2610.2"
+	tridentNamespace    = "trident"
+	tridentProvisioner  = "csi.trident.netapp.io"
+	// The chart's TridentOrchestrator (cluster-scoped, always rendered).
+	tridentOrchestratorCRD = "tridentorchestrators.trident.netapp.io"
+	tridentOrchestrator    = tridentOrchestratorCRD + "/trident"
+	tridentBackendCRD      = "tridentbackendconfigs.trident.netapp.io"
+)
+
+// tridentComponents are what the operator deploys from the orchestrator.
+var tridentComponents = []string{"deployment/trident-controller", "daemonset/trident-node-linux"}
+
+var tridentApp = App{
+	Name:        tridentAppName,
+	Aliases:     []string{"trident-operator"},
+	Description: "NetApp Trident " + tridentVersion + " (CSI driver for NetApp storage)",
+	Hint: "installs the Trident operator and CSI driver (" + tridentProvisioner + ") · provisions nothing until you add " +
+		"a TridentBackendConfig for a NetApp storage system the nodes can reach, and a StorageClass for it",
+	Category:  CategoryStorage,
+	Namespace: tridentNamespace,
+	Detect:    []string{"deployment/trident-operator"},
+	CRD:       tridentOrchestratorCRD,
+	// The operator's components do not exist yet when the chart is ready;
+	// configure waits for them.
+	Workloads: []string{"deployment/trident-operator"},
+	// The node plugin runs privileged with hostPath mounts (kubelet dir,
+	// /dev, /sys) and host networking for iSCSI/NVMe.
+	Privileged: true,
+	chart: &helmChart{
+		Release:   "trident",
+		Chart:     "trident-operator",
+		Repo:      "https://netapp.github.io/trident-helm-chart",
+		Version:   tridentChartVersion,
+		Namespace: tridentNamespace,
+	},
+	values: func(_ context.Context, _ *Env, _ string) (map[string]any, error) {
+		return map[string]any{
+			// A local cluster has nothing to report to NetApp: no
+			// autosupport sidecar, and no telemetry.
+			"tridentExcludeAutosupport": true,
+			"tridentSilenceAutosupport": true,
+			"operatorDebug":             false,
+		}, nil
+	},
+	configure:    tridentWaitInstalled,
+	beforeRemove: tridentRemove,
+	notes: func(ctx context.Context, env *Env, _ string) {
+		fmt.Fprintf(env.Out, "   CSI driver: %s\n", tridentProvisioner)
+		out, err := env.kubectlQuiet(ctx, "get", tridentBackendCRD, "-n", tridentNamespace, "-o", "name")
+		if backends := strings.Fields(out); err == nil && len(backends) > 0 {
+			fmt.Fprintf(env.Out, "   Backends:   %s\n", strings.Join(backends, ", "))
+		} else {
+			fmt.Fprintf(env.Out, "   Backends:   none yet — nothing is provisioned until you add one\n")
+		}
+		fmt.Fprintf(env.Out, "   Next:       add a TridentBackendConfig (+ credentials Secret) in namespace %s and a StorageClass with provisioner %s — https://docs.netapp.com/us-en/trident/trident-use/backends.html\n", tridentNamespace, tridentProvisioner)
+		fmt.Fprintf(env.Out, "   Status:     kubectl --context %s get tridentorchestrator,tridentbackendconfigs -A\n", env.KubeContext)
+	},
+}
+
+// tridentWaitInstalled waits for the operator to report the orchestrator
+// Installed, then for the components it deployed to be ready. A Failed
+// status is retried too: the operator retries it itself (e.g. after a slow
+// image pull), and its message is what is reported if time runs out.
+func tridentWaitInstalled(ctx context.Context, env *Env) error {
+	err := retry(ctx, remaining(ctx, 4*time.Minute), 5*time.Second, func(ctx context.Context) error {
+		out, err := env.kubectlQuiet(ctx, "get", tridentOrchestrator, "-o", `jsonpath={.status.status}{"\n"}{.status.message}`)
+		if err != nil {
+			return err
+		}
+		status, msg, _ := strings.Cut(strings.TrimSpace(out), "\n")
+		if status == "Installed" {
+			return nil
+		}
+		if status == "" {
+			status = "not reconciled yet"
+		}
+		if msg != "" {
+			return fmt.Errorf("TridentOrchestrator is %s: %s", status, msg)
+		}
+		return fmt.Errorf("TridentOrchestrator is %s", status)
+	})
+	if err != nil {
+		return err
+	}
+	for _, ref := range tridentComponents {
+		if err := env.waitWorkload(ctx, tridentNamespace, ref); err != nil {
+			return fmt.Errorf("%s is not ready: %w", ref, err)
+		}
+	}
+	return nil
+}
+
+// tridentRemove deletes the TridentOrchestrator while the operator is still
+// running and waits for it to remove what it deployed. Uninstalling the
+// chart deletes the orchestrator and the operator together, and an operator
+// stopped first leaves the controller and node plugin behind. Argo CD would
+// re-create the orchestrator (selfHeal), so its automated sync is turned
+// off first; deleting the Application still prunes everything. CRDs are
+// kept (the operator only removes them when asked to wipe them out), and so
+// are Trident's own objects, minus their finalizers.
+func tridentRemove(ctx context.Context, env *Env) error {
+	if !env.crdExists(ctx, tridentOrchestratorCRD) {
+		return nil
+	}
+	if env.crdExists(ctx, argoApplicationCRD) && env.exists(ctx, argoCDNamespace, argoApplicationCRD+"/"+tridentAppName) {
+		if _, err := env.kubectlQuiet(ctx, "patch", argoApplicationCRD, tridentAppName, "-n", argoCDNamespace,
+			"--type", "merge", "-p", `{"spec":{"syncPolicy":{"automated":null}}}`); err != nil {
+			return fmt.Errorf("pausing Argo CD's sync of %s: %w", tridentAppName, err)
+		}
+	}
+	timeout := "--timeout=" + remaining(ctx, removeTimeout).String()
+	if _, err := env.kubectlQuiet(ctx, "delete", tridentOrchestrator, "--ignore-not-found", "--wait=true", timeout); err != nil {
+		return err
+	}
+	if _, err := env.kubectlQuiet(ctx, append(append([]string{"wait", "--for=delete"}, tridentComponents...), "-n", tridentNamespace, timeout)...); err != nil {
+		return err
+	}
+	return tridentReleaseFinalizers(ctx, env)
+}
+
+// tridentReleaseFinalizers drops the trident.netapp.io finalizer from
+// Trident's own objects in its namespace (TridentNode, TridentVersion, …).
+// The operator's uninstall keeps them, as state for a re-install, but only
+// the controller it just removed clears that finalizer, so --purge would
+// hang on the namespace forever. The objects themselves stay until then.
+func tridentReleaseFinalizers(ctx context.Context, env *Env) error {
+	kinds, err := env.kubectlQuiet(ctx, "api-resources", "--api-group=trident.netapp.io", "--namespaced", "-o", "name")
+	if err != nil {
+		return err
+	}
+	for _, kind := range strings.Fields(kinds) {
+		objs, err := env.kubectlQuiet(ctx, "get", kind, "-n", tridentNamespace, "-o", "name")
+		if err != nil {
+			return err
+		}
+		for _, obj := range strings.Fields(objs) {
+			if _, err := env.kubectlQuiet(ctx, "patch", obj, "-n", tridentNamespace, "--type", "merge",
+				"-p", `{"metadata":{"finalizers":null}}`); err != nil {
+				return fmt.Errorf("releasing %s: %w", obj, err)
+			}
+		}
+	}
+	return nil
+}

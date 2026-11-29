@@ -152,6 +152,16 @@ Understanding these four seams is enough to be productive:
   kernel) arm64 nodes; kind's pod MTU 65535 on Docker Desktop is above a tap
   device's limit (65521). CDI does not know `rancher.io/local-path`, so
   `cdiLocalPathProfiles` sets its StorageProfiles' access/volume mode.
+  Trident is chart-based but the same shape: its operator deploys
+  `trident-controller`/`trident-node-linux` from the chart's
+  `TridentOrchestrator`, so `configure` waits for its `status.status` =
+  Installed and `beforeRemove` (`tridentRemove`) deletes it while the operator
+  still runs (helm uninstall deletes both at once, and an operator stopped
+  first cannot remove the components).
+  Via Argo CD, selfHeal would re-create it, so the Application's automated
+  sync is switched off first. The operator keeps `TridentNode`/`TridentVersion`
+  with a `trident.netapp.io` finalizer only the removed controller clears;
+  `tridentReleaseFinalizers` drops it, or `--purge` hangs on the namespace.
   Verify new apps on **both** kind and Talos (see the Talos Pod
   Security gotcha below), and after adding an app or bumping a chart run the
   opt-in `TestPodSecurityAudit` (`podsecurity_audit_test.go`) against a

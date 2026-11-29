@@ -219,6 +219,7 @@ var catalog = finalize([]App{
 	localPathApp,
 	nfsApp,
 	longhornApp,
+	tridentApp,
 	fluxApp,
 	argoCDApp,
 	crossplaneApp,
