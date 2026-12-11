@@ -55,7 +55,9 @@ from routes, credentials from secrets); nothing is cached on disk.
   **single control plane**; asking for more warns and creates one. State lives
   in `~/.k8slocalcli/clusters`. The Kubernetes version defaults to the newest in
   the support matrix of your installed `talosctl`. The Talos discovery service
-  is disabled; a single-host cluster does not need it.
+  is disabled; a single-host cluster does not need it. Every node is capped at
+  `--node-memory` GiB (default 2, also in the create form); kind nodes are not
+  capped, so the option is Talos-only.
 - **No workers**: the control-plane `NoSchedule` taint is removed so workloads
   can run.
 

@@ -82,7 +82,7 @@ const (
 // prepare → (chart+values | manifestURL+afterManifest) → verify Workloads →
 // configure → CRD Established → check → route → notes. Uninstall:
 // beforeRemove → remove by method → route deleted → wait until gone →
-// (--purge) dataNamespaces and Namespace deleted.
+// afterRemove → (--purge) dataNamespaces and Namespace deleted.
 //
 // Rules a new app must follow:
 //   - Pin chart versions after checking them (`helm show chart`), then run
@@ -196,6 +196,10 @@ type App struct {
 
 	// beforeRemove runs before uninstalling, e.g. Longhorn's deletion flag.
 	beforeRemove func(ctx context.Context, env *Env) error
+	// afterRemove runs once the app's workloads are gone, e.g. deleting
+	// cluster-scoped objects its controller created at runtime (and would
+	// re-create while still running).
+	afterRemove func(ctx context.Context, env *Env) error
 }
 
 // defaultArches are the node architectures every app must support unless it
@@ -230,6 +234,7 @@ var catalog = finalize([]App{
 	openBaoApp,
 	keycloakApp,
 	trivyOperatorApp,
+	neuVectorApp,
 	kubePrometheusStackApp,
 	k8sDocksideApp,
 	nyanCatApp,

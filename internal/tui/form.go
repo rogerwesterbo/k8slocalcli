@@ -24,6 +24,7 @@ const (
 	fieldControlPlanes
 	fieldWorkers
 	fieldK8sVersion
+	fieldNodeMemory // talos only
 	fieldExpose
 	fieldTLS
 	fieldChannel
@@ -154,7 +155,8 @@ func newForm(initial cluster.Spec, versions map[cluster.Provider][]string, unava
 	add(fieldCNI, " CNI (network plugin) ", true)
 	add(fieldControlPlanes, " Control planes ", true)
 	add(fieldWorkers, " Workers ", true)
-	add(fieldK8sVersion, " Kubernetes version ", false)
+	add(fieldK8sVersion, " Kubernetes version ", true)
+	add(fieldNodeMemory, " Memory per node ", true)
 	add(fieldExpose, " Expose services to this machine? ", true)
 	add(fieldTLS, " HTTPS certificates ", true)
 	add(fieldChannel, " Gateway API channel ", true)
@@ -230,6 +232,8 @@ func (f *form) enabled(fl *field) bool {
 		return exp.Enabled
 	case fieldCertManagerMethod:
 		return exp.Enabled && exp.TLS == cluster.TLSVerified
+	case fieldNodeMemory:
+		return f.spec.Provider == cluster.ProviderTalos
 	default:
 		return true
 	}
@@ -313,6 +317,8 @@ func (f *form) fieldText(fl *field, focused bool) string {
 	exp := f.spec.Exposure
 	if !f.enabled(fl) {
 		switch {
+		case fl.id == fieldNodeMemory:
+			return dim("(host memory — talos only)")
 		case !exp.Enabled:
 			return dim("(needs host exposure)")
 		default:
@@ -339,6 +345,12 @@ func (f *form) fieldText(fl *field, focused bool) string {
 		return fmt.Sprintf("%d", f.spec.Workers)
 	case fieldK8sVersion:
 		return f.versionText()
+	case fieldNodeMemory:
+		gib := nodeMemory(f.spec)
+		if gib == cluster.DefaultTalosNodeMemoryGiB {
+			return fmt.Sprintf("%d GiB   %s", gib, dim("(default)"))
+		}
+		return fmt.Sprintf("%d GiB", gib)
 	case fieldExpose:
 		return options([]string{"yes", "no"}, yesNo(exp.Enabled))
 	case fieldTLS:
@@ -365,6 +377,10 @@ func (f *form) fieldText(fl *field, focused bool) string {
 func (f *form) buildSpec() cluster.Spec {
 	s := f.spec
 	s.Apps = f.requests(s.Exposure.Enabled)
+	// Only Talos nodes are memory-limited; the default needs no setting.
+	if s.Provider != cluster.ProviderTalos || s.NodeMemoryGiB == cluster.DefaultTalosNodeMemoryGiB {
+		s.NodeMemoryGiB = 0
+	}
 	return s
 }
 
@@ -498,6 +514,8 @@ func (f *form) adjust(delta int) {
 			f.versionIdx = ((f.versionIdx+delta)%n + n) % n // wrap around
 			f.syncVersion()
 		}
+	case fieldNodeMemory:
+		f.spec.NodeMemoryGiB = cycle(cluster.NodeMemoryChoices, nodeMemory(f.spec), delta)
 	case fieldExpose:
 		exp.Enabled = !exp.Enabled
 	case fieldTLS:
@@ -660,6 +678,9 @@ func summary(s cluster.Spec) string {
 	}
 	text := fmt.Sprintf("Will create: %s/%s · k8s %s · %s CNI · %d cp · %d worker(s)",
 		s.Provider, name, ver, cni, s.ControlPlanes, s.Workers)
+	if s.Provider == cluster.ProviderTalos {
+		text += fmt.Sprintf(" · %d GiB/node", nodeMemory(s))
+	}
 	if s.Exposure.Enabled {
 		text += fmt.Sprintf(" · %s gateway (%s, %s TLS)", s.Exposure.Controller, s.Exposure.Channel, s.Exposure.TLS)
 	}
@@ -694,6 +715,14 @@ func fillButton(label string, p *widgets.Paragraph) string {
 	total := w - len(label)
 	left := total / 2
 	return strings.Repeat(" ", left) + label + strings.Repeat(" ", total-left)
+}
+
+// nodeMemory is the Talos node memory in GiB, with 0 meaning the default.
+func nodeMemory(s cluster.Spec) int {
+	if s.NodeMemoryGiB == 0 {
+		return cluster.DefaultTalosNodeMemoryGiB
+	}
+	return s.NodeMemoryGiB
 }
 
 func clamp(v, lo, hi int) int {

@@ -322,6 +322,11 @@ func Uninstall(ctx context.Context, env *Env, app App, inst Installation, opts U
 	}); err != nil {
 		return fmt.Errorf("removing %s: %w", app.Name, err)
 	}
+	if app.afterRemove != nil {
+		if err := app.afterRemove(ctx, env); err != nil {
+			return fmt.Errorf("removing %s: %w", app.Name, err)
+		}
+	}
 
 	k, err := env.purgeNamespace(ctx, app.Namespace, opts.Purge)
 	if err != nil {

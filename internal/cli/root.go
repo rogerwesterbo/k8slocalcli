@@ -108,6 +108,7 @@ func newCreateCmd() *cobra.Command {
 	providerFlag := flags.String("provider", string(spec.Provider), "provider: kind or talos")
 	flags.IntVar(&spec.ControlPlanes, "control-planes", spec.ControlPlanes, "number of control plane nodes")
 	flags.IntVar(&spec.Workers, "workers", spec.Workers, "number of worker nodes")
+	flags.IntVar(&spec.NodeMemoryGiB, "node-memory", 0, fmt.Sprintf("memory per node in GiB, talos only (default %d; kind nodes use the host's memory)", cluster.DefaultTalosNodeMemoryGiB))
 	flags.StringVar(&spec.K8sVersion, "k8s-version", "", "Kubernetes version (default: provider's newest)")
 	cniFlag := flags.String("cni", string(spec.CNI), "CNI: default, cilium, calico or kube-ovn")
 	flags.BoolVar(&spec.Exposure.Enabled, "expose", spec.Exposure.Enabled, "publish gateway ports so services can be reached from this machine (cannot be enabled after creation)")

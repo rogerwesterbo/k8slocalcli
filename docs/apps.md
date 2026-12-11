@@ -182,6 +182,16 @@ production: `start` behind the gateway, 2 replicas.
 (`kubectl get vulnerabilityreports -A`, after a few minutes). dev limits scans
 to fixable vulnerabilities and two at a time.
 
+**neuvector** — NeuVector container runtime security (network and process
+monitoring, vulnerability and compliance scans), UI at
+`neuvector.localtest.me`. Log in as `admin` with the generated bootstrap
+password (shown by `info`); the first login asks you to set a new one. The
+manager serves plain HTTP behind the gateway. dev: one controller and one
+scanner. production: the chart's three of each. It needs about 2 GiB on one
+node (manager ~0.9 GiB, controller ~0.55 GiB), more than a default 2 GiB Talos
+node has left: create Talos clusters with `--node-memory 4`. Uninstall also
+removes the webhook configurations the controller registers at runtime.
+
 ### Observability
 
 **metrics-server** — `kubectl top` and HPA metrics.
@@ -291,7 +301,7 @@ uninstalled, or its manifest is deleted.
 ## kind and Talos differences
 
 - Talos enforces Pod Security `baseline`; apps that need host access (local-path,
-  NFS, Longhorn, Trident, MetalLB, kube-prometheus-stack, Trivy, KubeVirt) get their namespace
+  NFS, Longhorn, Trident, MetalLB, kube-prometheus-stack, Trivy, NeuVector, KubeVirt) get their namespace
   labelled `privileged` automatically. If one was installed without the labels
   (by an older k8slocalcli), the next `app install` adds them — otherwise, for
   example, a new app's volume stays Pending because local-path's helper pod is

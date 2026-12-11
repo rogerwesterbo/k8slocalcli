@@ -75,6 +75,39 @@ func TestCertManagerOnlyForVerifiedTLS(t *testing.T) {
 	}
 }
 
+// Node memory is a Talos-only choice: disabled for kind, cycled through
+// NodeMemoryChoices for Talos, and dropped from the spec when it is the
+// default or the provider changes back to kind.
+func TestNodeMemoryTalosOnly(t *testing.T) {
+	f := newForm(cluster.Spec{Name: "dev", Provider: cluster.ProviderKind}, nil, nil)
+	focusOn(t, f, fieldNodeMemory)
+	if f.enabled(f.focused()) {
+		t.Fatal("node memory should be disabled for kind")
+	}
+	focusOn(t, f, fieldProvider)
+	_, _, _ = f.handleKey("<Right>")
+	if f.spec.Provider != cluster.ProviderTalos {
+		t.Fatalf("provider = %s, want talos", f.spec.Provider)
+	}
+	focusOn(t, f, fieldNodeMemory)
+	if got := f.buildSpec().NodeMemoryGiB; got != 0 {
+		t.Fatalf("default memory should leave the spec at 0, got %d", got)
+	}
+	_, _, _ = f.handleKey("<Right>")
+	_, _, _ = f.handleKey("<Right>")
+	if got := f.buildSpec().NodeMemoryGiB; got != 4 {
+		t.Fatalf("node memory after →→ = %d, want 4", got)
+	}
+	if err := f.buildSpec().Validate(); err != nil {
+		t.Fatalf("talos spec with 4 GiB should validate: %v", err)
+	}
+	focusOn(t, f, fieldProvider)
+	_, _, _ = f.handleKey("<Left>")
+	if s := f.buildSpec(); s.NodeMemoryGiB != 0 || s.Validate() != nil {
+		t.Errorf("kind spec should drop node memory and validate, got %d / %v", s.NodeMemoryGiB, s.Validate())
+	}
+}
+
 // The picker toggles apps (default method) and cycles their methods, and the
 // selection reaches the spec with the app's default host.
 func TestAppPicker(t *testing.T) {

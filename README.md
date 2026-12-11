@@ -79,6 +79,7 @@ any command to see the full output of every tool it runs.
 
 ```sh
 k8slocalcli create --name dev --provider talos --workers 2
+k8slocalcli create --name dev --provider talos --node-memory 4  # GiB per Talos node (default 2)
 k8slocalcli create --name dev --app argocd --tls verified       # HTTPS trusted by your browser
 k8slocalcli create --name dev --app argocd:manifest=cd.localtest.me
 k8slocalcli create --name dev --cni cilium                      # cilium | calico | kube-ovn
@@ -92,7 +93,7 @@ API channel, install methods, ...).
 
 Install a catalog of apps into a cluster — MetalLB, metrics-server,
 cert-manager, local-path, NFS, Longhorn, Trident, Flux, Argo CD, Crossplane,
-KubeVirt, CDI, CloudNativePG, Valkey, OpenBao, Keycloak, Trivy Operator,
+KubeVirt, CDI, CloudNativePG, Valkey, OpenBao, Keycloak, Trivy Operator, NeuVector,
 kube-prometheus-stack, k8sdockside and nyancat — or a preset bundle of them:
 
 ```sh

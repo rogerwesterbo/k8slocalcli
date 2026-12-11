@@ -88,8 +88,8 @@ func (t *Talos) Create(ctx context.Context, spec cluster.Spec, out io.Writer) er
 		fmt.Fprintf(out, "   💡 Use the QEMU backend for multiple control planes.\n")
 	}
 
-	fmt.Fprintf(out, "\n⏰ Creating Talos cluster %q (k8s %s, CNI %s, 1 control plane, %d worker(s))\n",
-		spec.Name, version, cniLabel(spec.CNI), spec.Workers)
+	fmt.Fprintf(out, "\n⏰ Creating Talos cluster %q (k8s %s, CNI %s, 1 control plane, %d worker(s), %s per node)\n",
+		spec.Name, version, cniLabel(spec.CNI), spec.Workers, talosNodeMemory(spec))
 
 	args := []string{
 		"cluster", "create", "docker",
@@ -97,8 +97,8 @@ func (t *Talos) Create(ctx context.Context, spec cluster.Spec, out io.Writer) er
 		"--state", state,
 		"--workers", fmt.Sprintf("%d", spec.Workers),
 		"--kubernetes-version", version,
-		"--memory-controlplanes", "2048MB",
-		"--memory-workers", "2048MB",
+		"--memory-controlplanes", talosNodeMemory(spec),
+		"--memory-workers", talosNodeMemory(spec),
 	}
 	if spec.Exposure.Enabled {
 		args = append(args, "--exposed-ports", talosExposedPorts(spec))
@@ -629,4 +629,13 @@ func dockerNames(ctx context.Context, nameFilter string) ([]string, error) {
 		return nil, err
 	}
 	return nonEmptyLines(out), nil
+}
+
+// talosNodeMemory is the talosctl memory limit for every node.
+func talosNodeMemory(spec cluster.Spec) string {
+	gib := spec.NodeMemoryGiB
+	if gib == 0 {
+		gib = cluster.DefaultTalosNodeMemoryGiB
+	}
+	return fmt.Sprintf("%dMB", gib*1024)
 }

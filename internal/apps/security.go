@@ -402,3 +402,94 @@ func trivyTalosVolumeMounts() []any {
 	}
 	return mounts
 }
+
+// NeuVector pins: chart core 2.12.0 ships NeuVector 5.7.0.
+const (
+	neuVectorVersion      = "5.7.0"
+	neuVectorChartVersion = "2.12.0"
+	neuVectorNamespace    = "neuvector"
+	// neuVectorBootstrapSecret is read by the controller at its first start
+	// for the admin password. The chart only renders it from a value, which
+	// would put the password in the Helm release, so prepare creates it.
+	neuVectorBootstrapSecret = "neuvector-bootstrap-secret" // #nosec G101 -- a Secret name, not a credential
+	neuVectorBootstrapKey    = "bootstrapPassword"
+)
+
+var neuVectorApp = App{
+	Name:        "neuvector",
+	Description: "NeuVector " + neuVectorVersion + " (container runtime security)",
+	Category:    CategorySecurity,
+	Namespace:   neuVectorNamespace,
+	Detect:      []string{"deployment/neuvector-controller-pod"},
+	CRD:         "nvsecurityrules.neuvector.com",
+	Privileged:  true, // the enforcer DaemonSet is privileged with hostPID
+	Timeout:     15 * time.Minute,
+	Hint:        "an enforcer on every node · needs ~2 GiB on one node (manager ~0.9, controller ~0.55): create Talos clusters with --node-memory 4",
+	Expose: &Expose{
+		DefaultHost: "neuvector.localtest.me",
+		Service:     "neuvector-service-webui",
+		Port:        8443,
+		Protocol:    ProtocolHTTP,
+	},
+	prepare: func(ctx context.Context, env *Env) error {
+		if env.exists(ctx, neuVectorNamespace, "secret/"+neuVectorBootstrapSecret) {
+			return nil
+		}
+		pw, err := randomPassword(18)
+		if err != nil {
+			return err
+		}
+		return env.ensureSecret(ctx, neuVectorNamespace, neuVectorBootstrapSecret, map[string]string{neuVectorBootstrapKey: pw})
+	},
+	chart: &helmChart{
+		Release:   "neuvector",
+		Chart:     "core",
+		Repo:      "https://neuvector.github.io/neuvector-helm/",
+		Version:   neuVectorChartVersion,
+		Namespace: neuVectorNamespace,
+	},
+	values: func(_ context.Context, env *Env, _ string) (map[string]any, error) {
+		// The manager serves plain HTTP: TLS terminates at the gateway, and
+		// an HTTPRoute cannot reach an HTTPS backend.
+		values := map[string]any{
+			"manager": map[string]any{"env": map[string]any{"ssl": false}},
+		}
+		if !env.production() {
+			// The chart's 3 controllers and 3 scanners are for HA; on a
+			// laptop one of each is plenty.
+			values["controller"] = map[string]any{"replicas": 1}
+			values["cve"] = map[string]any{"scanner": map[string]any{"replicas": 1}}
+		}
+		return values, nil
+	},
+	afterRemove: neuVectorRemoveWebhooks,
+	notes: func(ctx context.Context, env *Env, _ string) {
+		pw := env.secretValue(ctx, neuVectorNamespace, neuVectorBootstrapSecret, neuVectorBootstrapKey)
+		if pw == "" {
+			fmt.Fprintf(env.Out, "   Login:    admin / admin (secret %s/%s not found)\n", neuVectorNamespace, neuVectorBootstrapSecret)
+			return
+		}
+		// The controller makes the bootstrap admin set a new password at
+		// the first login; after that this one no longer works.
+		fmt.Fprintf(env.Out, "   Username: admin\n   Password: %s\n", pw)
+		fmt.Fprintf(env.Out, "   Note:     the first login asks for a new password; this one stops working then\n")
+	},
+}
+
+// neuVectorWebhooks are the ValidatingWebhookConfigurations the controller
+// registers at runtime (the chart renders neither, so helm uninstall leaves
+// them pointing at deleted Services): the CRD webhook always, the admission
+// webhook once admission control is enabled in the UI — that one covers
+// every workload in the cluster.
+var neuVectorWebhooks = []string{
+	"neuvector-validating-crd-webhook",
+	"neuvector-validating-admission-webhook",
+}
+
+func neuVectorRemoveWebhooks(ctx context.Context, env *Env) error {
+	args := append([]string{"delete", "validatingwebhookconfiguration", "--ignore-not-found"}, neuVectorWebhooks...)
+	if _, err := env.kubectlQuiet(ctx, args...); err != nil {
+		return fmt.Errorf("deleting NeuVector webhooks: %w", err)
+	}
+	return nil
+}

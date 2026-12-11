@@ -162,6 +162,14 @@ Understanding these four seams is enough to be productive:
   sync is switched off first. The operator keeps `TridentNode`/`TridentVersion`
   with a `trident.netapp.io` finalizer only the removed controller clears;
   `tridentReleaseFinalizers` drops it, or `--purge` hangs on the namespace.
+  NeuVector's controller registers its validating webhooks at runtime (the
+  chart renders none), so `afterRemove` (`neuVectorRemoveWebhooks`) deletes
+  them once the controller is gone — before that it would re-register them.
+  Its admin password is our `neuvector-bootstrap-secret` (created in
+  `prepare`, not via the chart's `bootstrapPassword`, which would put it in
+  the release); the controller forces a change at first login. It needs
+  ~2 GiB on one node, so a default 2 GiB Talos node goes NotReady: test it
+  with `--node-memory 4`.
   Verify new apps on **both** kind and Talos (see the Talos Pod
   Security gotcha below), and after adding an app or bumping a chart run the
   opt-in `TestPodSecurityAudit` (`podsecurity_audit_test.go`) against a
@@ -252,6 +260,11 @@ Understanding these four seams is enough to be productive:
   is the live apid host port (`50000/tcp` on `<name>-controlplane-1`), and
   `removeStaleTalosContexts` (in Create and Delete) drops dead `<name>`/`<name>-N`
   contexts. talosctl won't remove the current context.
+- **Talos node memory**: every node is capped at `Spec.NodeMemoryGiB`
+  (`--node-memory`, default `DefaultTalosNodeMemoryGiB` = 2) via talosctl's
+  `--memory-controlplanes`/`--memory-workers`; `Validate` refuses it for kind,
+  whose nodes are not capped. Heavy apps (NeuVector) thrash a 2 GiB node until
+  its kubelet stops answering and it goes NotReady.
 - **Talos Docker backend = single control plane.** `talosctl cluster create
   docker` ignores `--controlplanes`; the talos provider warns and creates one if
   more are requested. Talos state lives in `~/.k8slocalcli/clusters`.

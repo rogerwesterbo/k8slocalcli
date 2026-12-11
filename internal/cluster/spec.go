@@ -68,7 +68,18 @@ const (
 	DefaultWorkers       = 0
 	DefaultHTTPPort      = 80
 	DefaultHTTPSPort     = 443
+
+	// DefaultTalosNodeMemoryGiB is the memory limit of each Talos node when
+	// Spec.NodeMemoryGiB is 0.
+	DefaultTalosNodeMemoryGiB = 2
+	// MaxNodeMemoryGiB bounds NodeMemoryGiB; the Docker host must have it
+	// for every node.
+	MaxNodeMemoryGiB = 32
 )
+
+// NodeMemoryChoices are the sizes the create form offers (GiB, smallest =
+// the default).
+var NodeMemoryChoices = []int{2, 3, 4, 6, 8, 12, 16}
 
 // namePattern matches a valid cluster name: lowercase alphanumerics and dashes,
 // starting and ending with an alphanumeric. This is the intersection of what
@@ -85,6 +96,11 @@ type Spec struct {
 	// K8sVersion is the desired Kubernetes version. When empty the provider
 	// picks its own sensible default.
 	K8sVersion string
+
+	// NodeMemoryGiB is the memory limit of every node (control planes and
+	// workers). Talos only — its nodes are capped, kind's share the host's
+	// memory. 0 means DefaultTalosNodeMemoryGiB.
+	NodeMemoryGiB int
 
 	// CNI selects the cluster network plugin. Empty or CNIDefault keeps the
 	// provider's built-in CNI.
@@ -150,6 +166,14 @@ func (s Spec) Validate() error {
 	}
 	if s.Workers < 0 {
 		return fmt.Errorf("worker count cannot be negative")
+	}
+	if s.NodeMemoryGiB != 0 {
+		if s.Provider != ProviderTalos {
+			return fmt.Errorf("node memory can only be set for talos: %s nodes are not memory-limited and use what the Docker host has", s.Provider)
+		}
+		if s.NodeMemoryGiB < DefaultTalosNodeMemoryGiB || s.NodeMemoryGiB > MaxNodeMemoryGiB {
+			return fmt.Errorf("node memory %d GiB is out of range (%d-%d)", s.NodeMemoryGiB, DefaultTalosNodeMemoryGiB, MaxNodeMemoryGiB)
+		}
 	}
 	if s.Exposure.Enabled {
 		if s.HTTPPort < 1 || s.HTTPPort > 65535 {
