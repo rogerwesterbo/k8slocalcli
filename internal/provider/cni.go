@@ -195,18 +195,15 @@ func cniLabel(c cluster.CNI) string {
 	return string(c)
 }
 
-// talosCNIPatch returns the Talos machine-config patch that disables the default
-// CNI (and, for Cilium, kube-proxy, which Cilium replaces). talosMajorMinor is
-// the installed talosctl version: Talos 1.14 moved these settings out of the
-// v1alpha1 document into the KubeFlannelCNIConfig/KubeProxyConfig documents and
-// rejects the legacy cluster.network/cluster.proxy fields alongside them.
+// talosCNIPatch returns the Talos machine-config patch, for every node, that
+// disables the default CNI (and, for Cilium before Talos 1.14, kube-proxy; see
+// talosKubeProxyOffPatch). talosMajorMinor is the installed talosctl version:
+// Talos 1.14 moved these settings out of the v1alpha1 document into the
+// KubeFlannelCNIConfig/KubeProxyConfig documents and rejects the legacy
+// cluster.network/cluster.proxy fields alongside them.
 func talosCNIPatch(cni cluster.CNI, talosMajorMinor string) string {
 	if talosAtLeast(talosMajorMinor, 1, 14) {
-		patch := "apiVersion: v1alpha1\nkind: KubeFlannelCNIConfig\n$patch: delete\n"
-		if cni == cluster.CNICilium {
-			patch += "---\napiVersion: v1alpha1\nkind: KubeProxyConfig\nenabled: false\n"
-		}
-		return patch
+		return "apiVersion: v1alpha1\nkind: KubeFlannelCNIConfig\n$patch: delete\n"
 	}
 
 	patch := "cluster:\n  network:\n    cni:\n      name: none\n"
@@ -214,6 +211,16 @@ func talosCNIPatch(cni cluster.CNI, talosMajorMinor string) string {
 		patch += "  proxy:\n    disabled: true\n"
 	}
 	return patch
+}
+
+// talosKubeProxyOffPatch returns the patch, for control planes only, that turns
+// kube-proxy off on Talos 1.14+ for Cilium, which replaces it; "" when there is
+// nothing to patch. Talos rejects a worker config with a KubeProxyConfig.
+func talosKubeProxyOffPatch(cni cluster.CNI, talosMajorMinor string) string {
+	if cni != cluster.CNICilium || !talosAtLeast(talosMajorMinor, 1, 14) {
+		return ""
+	}
+	return "apiVersion: v1alpha1\nkind: KubeProxyConfig\nenabled: false\n"
 }
 
 // Kube-OVN's Helm chart discovers the ovn-central members with a `lookup` over

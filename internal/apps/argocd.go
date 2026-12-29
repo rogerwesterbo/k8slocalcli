@@ -8,10 +8,10 @@ import (
 	"github.com/rogerwesterbo/k8slocalcli/internal/cluster"
 )
 
-// Argo CD pins: chart 10.11.7 ships Argo CD v3.5.7.
+// Argo CD pins: chart 10.20.14 ships Argo CD v3.6.7.
 const (
-	argoCDVersion      = "v3.5.7"
-	argoCDChartVersion = "10.11.7"
+	argoCDVersion      = "v3.6.7"
+	argoCDChartVersion = "10.20.14"
 	argoCDNamespace    = "argocd"
 )
 

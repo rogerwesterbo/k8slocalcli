@@ -46,7 +46,7 @@ var fluxApp = App{
 
 // Crossplane pins.
 const (
-	crossplaneVersion   = "2.4.3"
+	crossplaneVersion   = "2.5.0"
 	crossplaneNamespace = "crossplane-system"
 )
 

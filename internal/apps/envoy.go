@@ -14,7 +14,7 @@ import (
 // API release (its go.mod; the bundle-version in its install.yaml), and the
 // CRDs are installed at exactly that version.
 const (
-	envoyGatewayVersion = "v1.9.3"
+	envoyGatewayVersion = "v1.10.1"
 	envoyGatewayAPI     = "v1.6.1"
 	envoyNamespace      = "envoy-gateway-system"
 	envoyClassName      = "k8slocalcli-envoy"

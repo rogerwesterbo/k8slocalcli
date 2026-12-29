@@ -8,10 +8,10 @@ import (
 	"time"
 )
 
-// OpenBao pins: chart 0.30.7 ships OpenBao v2.7.2.
+// OpenBao pins: chart 0.30.9 ships OpenBao v2.7.4.
 const (
-	openBaoVersion      = "v2.7.2"
-	openBaoChartVersion = "0.30.7"
+	openBaoVersion      = "v2.7.4"
+	openBaoChartVersion = "0.30.9"
 	openBaoNamespace    = "openbao"
 	openBaoDevToken     = "root" // #nosec G101 -- the documented dev-mode root token, dev profile only
 )
@@ -132,10 +132,10 @@ func openBaoNotes(ctx context.Context, env *Env, _ string) {
 	}
 }
 
-// Keycloak pins (codecentric keycloakx; chart 7.4.0 ships Keycloak 26.8.1).
+// Keycloak pins (codecentric keycloakx; chart 7.4.1 ships Keycloak 26.8.3).
 const (
-	keycloakVersion      = "26.8.1"
-	keycloakChartVersion = "7.4.0"
+	keycloakVersion      = "26.8.3"
+	keycloakChartVersion = "7.4.1"
 	keycloakNamespace    = "keycloak"
 	keycloakAdminSecret  = "keycloak-admin" // #nosec G101 -- a Secret name, not a credential
 	keycloakDB           = "keycloak-db"
@@ -221,10 +221,10 @@ func keycloakValues(_ context.Context, env *Env, _ string) (map[string]any, erro
 	}, nil
 }
 
-// Trivy Operator pins: chart 0.38.1 ships operator 0.36.1.
+// Trivy Operator pins: chart 0.39.0 ships operator 0.37.0.
 const (
-	trivyVersion      = "0.36.1"
-	trivyChartVersion = "0.38.1"
+	trivyVersion      = "0.37.0"
+	trivyChartVersion = "0.39.0"
 	trivyNamespace    = "trivy-system"
 )
 

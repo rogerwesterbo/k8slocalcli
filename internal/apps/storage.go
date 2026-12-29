@@ -11,7 +11,7 @@ import (
 
 // local-path-provisioner pins.
 const (
-	localPathVersion   = "0.0.37"
+	localPathVersion   = "0.0.39"
 	localPathNamespace = "local-path-storage"
 	localPathClass     = "local-path"
 )
@@ -160,7 +160,7 @@ var nfsApp = App{
 
 // Longhorn pins.
 const (
-	longhornVersion   = "1.13.0"
+	longhornVersion   = "1.13.1"
 	longhornNamespace = "longhorn-system"
 	longhornClass     = "longhorn"
 )
@@ -360,11 +360,8 @@ func tridentRemove(ctx context.Context, env *Env) error {
 	if !env.crdExists(ctx, tridentOrchestratorCRD) {
 		return nil
 	}
-	if env.crdExists(ctx, argoApplicationCRD) && env.exists(ctx, argoCDNamespace, argoApplicationCRD+"/"+tridentAppName) {
-		if _, err := env.kubectlQuiet(ctx, "patch", argoApplicationCRD, tridentAppName, "-n", argoCDNamespace,
-			"--type", "merge", "-p", `{"spec":{"syncPolicy":{"automated":null}}}`); err != nil {
-			return fmt.Errorf("pausing Argo CD's sync of %s: %w", tridentAppName, err)
-		}
+	if err := env.pauseArgoSync(ctx, tridentAppName); err != nil {
+		return err
 	}
 	timeout := "--timeout=" + remaining(ctx, removeTimeout).String()
 	if _, err := env.kubectlQuiet(ctx, "delete", tridentOrchestrator, "--ignore-not-found", "--wait=true", timeout); err != nil {

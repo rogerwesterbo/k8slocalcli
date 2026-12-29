@@ -236,6 +236,7 @@ var catalog = finalize([]App{
 	trivyOperatorApp,
 	neuVectorApp,
 	kubePrometheusStackApp,
+	victoriaMetricsApp,
 	k8sDocksideApp,
 	nyanCatApp,
 })

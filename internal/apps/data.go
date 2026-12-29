@@ -7,10 +7,10 @@ import (
 	"time"
 )
 
-// CloudNativePG pins: chart 0.29.1 ships operator 1.30.1.
+// CloudNativePG pins: chart 0.30.0 ships operator 1.31.0.
 const (
-	cnpgVersion      = "1.30.1"
-	cnpgChartVersion = "0.29.1"
+	cnpgVersion      = "1.31.0"
+	cnpgChartVersion = "0.30.0"
 	cnpgNamespace    = "cnpg-system"
 	cnpgClusterCRD   = "clusters.postgresql.cnpg.io"
 	// The sample database cluster installed with the operator.
@@ -92,7 +92,7 @@ spec:
 
 // Valkey pins (the official valkey-io chart, not Bitnami's).
 const (
-	valkeyChartVersion = "0.12.1"
+	valkeyChartVersion = "1.1.1"
 	valkeyNamespace    = "valkey"
 	valkeyUsersSecret  = "valkey-users" // #nosec G101 -- a Secret name, not a credential
 )
@@ -126,11 +126,8 @@ var valkeyApp = App{
 	values: func(_ context.Context, env *Env, _ string) (map[string]any, error) {
 		values := map[string]any{}
 		if env.production() {
-			values["replica"] = map[string]any{
-				"enabled":     true,
-				"replicas":    2,
-				"persistence": map[string]any{"size": "8Gi"},
-			}
+			values["replica"] = map[string]any{"enabled": true, "replicas": 2}
+			values["persistence"] = map[string]any{"enabled": true, "size": "8Gi"}
 			values["auth"] = map[string]any{
 				"enabled":             true,
 				"usersExistingSecret": valkeyUsersSecret,
@@ -138,6 +135,11 @@ var valkeyApp = App{
 					"default": map[string]any{"permissions": "~* &* +@all"},
 				},
 			}
+		} else {
+			// Chart 1.x defaults to Recreate, for volumes this profile does
+			// not have; switching an installed release to it fails with
+			// server-side apply (Helm 4, Argo CD).
+			values["deploymentStrategy"] = "RollingUpdate"
 		}
 		return values, nil
 	},

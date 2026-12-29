@@ -121,9 +121,9 @@ Every catalog app (`internal/apps`) runs through the same steps
 |------|---------|------|
 | connect | 20s | the kube context exists and `/readyz` (or `/version`) answers |
 | precheck | 1m | helm on PATH, Flux/Argo CD CRDs for the gitops methods, dependencies, the nodes' CPU architecture has the app's images, app preflight (default StorageClass, Longhorn on container nodes), a node the app can work on (KubeVirt: KVM, or amd64 with emulation), already installed? |
-| install | 10m (15m for Longhorn, Keycloak, kube-prometheus-stack, KubeVirt, CDI) | app `prepare` (Secrets, databases), then helm `--wait` / manifest (+ an operator's custom resource Available, for KubeVirt and CDI) / Flux HelmRelease Ready / Argo CD Synced+Healthy |
+| install | 10m (15m for Longhorn, Keycloak, kube-prometheus-stack, VictoriaMetrics, KubeVirt, CDI) | app `prepare` (Secrets, databases), then helm `--wait` / manifest (+ an operator's custom resource Available, for KubeVirt and CDI) / Flux HelmRelease Ready / Argo CD Synced+Healthy |
 | verify | 5m | `rollout status` for every Deployment, StatefulSet and DaemonSet in the app namespace (or the app's `Workloads`) |
-| postcheck | 5m | app `configure` (MetalLB pool, postgres cluster, CDI's StorageProfiles, Trident's operator-deployed components), CRD Established, app `check` (e.g. a test VM boots), route |
+| postcheck | 5m | app `configure` (MetalLB pool, postgres cluster, CDI's StorageProfiles, Trident's and VictoriaMetrics' operator-deployed components), CRD Established, app `check` (e.g. a test VM boots), route |
 
 While install and verify run, the live status line summarises the app's pods.
 When a new pod's image can never be pulled — no build for the node's CPU

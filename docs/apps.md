@@ -204,6 +204,22 @@ it needs a default StorageClass (install `local-path` first on Talos; kind has
 one). The Prometheus Operator's CRDs are installed by k8slocalcli itself and
 ready before the operator starts; they stay when the app is uninstalled.
 
+**victoriametrics** (also `victoria-metrics`) — VictoriaMetrics' Kubernetes
+stack: the operator, `vmsingle` (storage), `vmagent` (scraping), `vmalert`,
+Alertmanager, and Grafana with ready-made dashboards at
+`victoriametrics.localtest.me` (login shown by `info`). The notes show the
+`port-forward` for vmui, VictoriaMetrics' own query page. It picks up
+`VMServiceScrape`s and `VMRule`s from every namespace, and Prometheus'
+`ServiceMonitor`s and `PrometheusRule`s when those CRDs exist. dev: 1 day
+retention, no volumes. production: 15 days on a 20Gi volume, Alertmanager and
+Grafana on volumes, so it needs a default StorageClass. The install checks that
+metrics really arrive. The dashboards and alert rules are downloaded from
+GitHub during the install, so the cluster needs internet access. It can run
+next to kube-prometheus-stack (its node-exporter uses port 9101), but either
+one is enough. VictoriaLogs and VictoriaTraces are off; turn them on with
+[your own values](#your-own-chart-values) (`vlsingle.enabled`,
+`vtsingle.enabled`).
+
 ### Management
 
 **k8sdockside** — a Kubernetes dashboard at `k8sdockside.localtest.me`, newest
@@ -264,7 +280,7 @@ failure says which step it was:
    already installed — you are asked before it is re-applied (`--reinstall`
    skips the question);
 3. install (10 minutes; 15 for Longhorn, Keycloak, kube-prometheus-stack,
-   KubeVirt and CDI);
+   VictoriaMetrics, KubeVirt and CDI);
 4. every workload finished rolling out (5 minutes);
 5. it actually works (5 minutes) — e.g. a volume is written, `valkey-cli ping`
    answers, the metrics API responds, the cert-manager webhook accepts requests,
@@ -301,7 +317,7 @@ uninstalled, or its manifest is deleted.
 ## kind and Talos differences
 
 - Talos enforces Pod Security `baseline`; apps that need host access (local-path,
-  NFS, Longhorn, Trident, MetalLB, kube-prometheus-stack, Trivy, NeuVector, KubeVirt) get their namespace
+  NFS, Longhorn, Trident, MetalLB, kube-prometheus-stack, VictoriaMetrics, Trivy, NeuVector, KubeVirt) get their namespace
   labelled `privileged` automatically. If one was installed without the labels
   (by an older k8slocalcli), the next `app install` adds them — otherwise, for
   example, a new app's volume stays Pending because local-path's helper pod is

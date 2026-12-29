@@ -151,8 +151,15 @@ func TestTalosCNIPatchMultiDoc(t *testing.T) {
 		if !strings.Contains(cilium, "kind: KubeFlannelCNIConfig\n$patch: delete") {
 			t.Errorf("[%s] cilium patch should delete KubeFlannelCNIConfig:\n%s", mm, cilium)
 		}
-		if !strings.Contains(cilium, "kind: KubeProxyConfig\nenabled: false") {
-			t.Errorf("[%s] cilium patch should disable kube-proxy:\n%s", mm, cilium)
+		// Talos rejects KubeProxyConfig on workers, so it has its own patch.
+		if strings.Contains(cilium, "KubeProxyConfig") {
+			t.Errorf("[%s] the patch for all nodes must not contain KubeProxyConfig:\n%s", mm, cilium)
+		}
+		if p := talosKubeProxyOffPatch(cluster.CNICilium, mm); !strings.Contains(p, "kind: KubeProxyConfig\nenabled: false") {
+			t.Errorf("[%s] control planes should get kube-proxy disabled for cilium:\n%s", mm, p)
+		}
+		if p := talosKubeProxyOffPatch(cluster.CNICalico, mm); p != "" {
+			t.Errorf("[%s] calico keeps kube-proxy, got:\n%s", mm, p)
 		}
 		if strings.Contains(cilium, "cluster:") {
 			t.Errorf("[%s] cilium patch must not set legacy v1alpha1 fields:\n%s", mm, cilium)
@@ -277,14 +284,17 @@ func TestKubernetesVersions(t *testing.T) {
 }
 
 func TestTalosK8sVersionsFor(t *testing.T) {
-	if v := talosK8sVersionsFor("1.14"); len(v) == 0 || v[0] != "1.37.2" {
+	if v := talosK8sVersionsFor("1.15"); len(v) == 0 || v[0] != "1.38.0" {
+		t.Errorf("talos 1.15 versions unexpected: %v", v)
+	}
+	if v := talosK8sVersionsFor("1.14"); len(v) == 0 || v[0] != "1.37.4" {
 		t.Errorf("talos 1.14 versions unexpected: %v", v)
 	}
 	if v := talosK8sVersionsFor("1.13"); len(v) == 0 || v[0] != "1.36.1" {
 		t.Errorf("talos 1.13 versions unexpected: %v", v)
 	}
 	// Unknown version falls back to the latest set.
-	if v := talosK8sVersionsFor("99.99"); len(v) == 0 || v[0] != talosK8sVersions["1.14"][0] {
+	if v := talosK8sVersionsFor("99.99"); len(v) == 0 || v[0] != talosK8sVersions["1.15"][0] {
 		t.Errorf("expected newest fallback versions for unknown talos version, got %v", v)
 	}
 }

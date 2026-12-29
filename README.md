@@ -94,7 +94,7 @@ API channel, install methods, ...).
 Install a catalog of apps into a cluster — MetalLB, metrics-server,
 cert-manager, local-path, NFS, Longhorn, Trident, Flux, Argo CD, Crossplane,
 KubeVirt, CDI, CloudNativePG, Valkey, OpenBao, Keycloak, Trivy Operator, NeuVector,
-kube-prometheus-stack, k8sdockside and nyancat — or a preset bundle of them:
+kube-prometheus-stack, VictoriaMetrics, k8sdockside and nyancat — or a preset bundle of them:
 
 ```sh
 k8slocalcli app install                                      # form: cluster, profile, preset, apps

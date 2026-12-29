@@ -137,6 +137,14 @@ func (t *Talos) Create(ctx context.Context, spec cluster.Spec, out io.Writer) er
 		defer cleanup()
 		args = append(args, "--config-patch", "@"+file)
 	}
+	if patch := talosKubeProxyOffPatch(spec.CNI, mm); patch != "" {
+		file, cleanup, err := writeTempPatch(patch)
+		if err != nil {
+			return err
+		}
+		defer cleanup()
+		args = append(args, "--config-patch-controlplanes", "@"+file)
+	}
 
 	// Contexts left by earlier attempts would make talosctl name this one
 	// "<name>-N"; clear them so it gets the plain cluster name.

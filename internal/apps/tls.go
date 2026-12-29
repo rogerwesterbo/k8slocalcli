@@ -24,7 +24,7 @@ import (
 
 // cert-manager pins.
 const (
-	certManagerVersion   = "v1.21.3"
+	certManagerVersion   = "v1.22.0"
 	certManagerNamespace = "cert-manager"
 	certManagerChart     = "oci://quay.io/jetstack/charts/cert-manager"
 	caIssuerName         = "k8slocalcli-ca"

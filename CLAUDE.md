@@ -162,6 +162,11 @@ Understanding these four seams is enough to be productive:
   sync is switched off first. The operator keeps `TridentNode`/`TridentVersion`
   with a `trident.netapp.io` finalizer only the removed controller clears;
   `tridentReleaseFinalizers` drops it, or `--purge` hangs on the namespace.
+  VictoriaMetrics is that shape too: `vmRemove` (`beforeRemove`) deletes its
+  custom resources while the operator runs, since only it clears their
+  finalizer (which also detaches the metrics PVC, so it survives without
+  `--purge`). Both use `pauseArgoSync`. Its release name stays short (`vmRelease`):
+  the chart's own name makes a Job name over 63 characters.
   NeuVector's controller registers its validating webhooks at runtime (the
   chart renders none), so `afterRemove` (`neuVectorRemoveWebhooks`) deletes
   them once the controller is gone — before that it would re-register them.
@@ -288,7 +293,7 @@ Understanding these four seams is enough to be productive:
   Envoy Gateway bundles its own (experimental) copy in both install paths, so
   Helm uses `crds.enabled=false` + `envoy-gateway-crds.yaml` (EG-only CRDs),
   and manifest strips the bundle with `withoutGatewayAPIResources`. Pins:
-  EG v1.9.3 ↔ Gateway API v1.6.1 (EG's go.mod) — bump them together. The
+  EG v1.10.1 ↔ Gateway API v1.6.1 (EG's go.mod) — bump them together. The
   `EnvoyProxy` makes the Service NodePort, **pins the Envoy pods to the
   gateway node** (`kubernetes.io/hostname` = `Provider.GatewayNode`, which is
   also the node name; tolerates the control-plane taint) and uses
@@ -307,7 +312,8 @@ Understanding these four seams is enough to be productive:
 - **CNI** (`internal/provider/cni.go`): default keeps the provider's built-in CNI.
   Cilium/Calico/Kube-OVN disable it (kind `disableDefaultCNI`; Talos machine-config patch
   from `talosCNIPatch`, version-dependent: talosctl 1.14+ deletes the
-  `KubeFlannelCNIConfig` doc and sets `KubeProxyConfig enabled: false`, older
+  `KubeFlannelCNIConfig` doc and sets `KubeProxyConfig enabled: false` (control
+  planes only: Talos rejects that doc on workers), older
   versions use the legacy `cluster.network.cni`/`cluster.proxy` fields that
   1.14 rejects) and install via Helm with per-provider values ported from
   `createlocalk8s/scripts/installers/helm.sh`. Talos disables kube-proxy only for

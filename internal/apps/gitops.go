@@ -211,6 +211,19 @@ func (e *Env) terminateArgoSync(ctx context.Context, name string) error {
 	return nil
 }
 
+// pauseArgoSync turns off automated sync of Application name, if there is
+// one, so selfHeal does not re-create what a beforeRemove hook deletes.
+func (e *Env) pauseArgoSync(ctx context.Context, name string) error {
+	if !e.crdExists(ctx, argoApplicationCRD) || !e.exists(ctx, argoCDNamespace, argoApplicationCRD+"/"+name) {
+		return nil
+	}
+	if _, err := e.kubectlQuiet(ctx, "patch", argoApplicationCRD, name, "-n", argoCDNamespace,
+		"--type", "merge", "-p", `{"spec":{"syncPolicy":{"automated":null}}}`); err != nil {
+		return fmt.Errorf("pausing Argo CD's sync of %s: %w", name, err)
+	}
+	return nil
+}
+
 // argoManifest renders the Argo CD Application (and OCI repository Secret)
 // for a chart.
 func argoManifest(name string, c helmChart) (string, error) {

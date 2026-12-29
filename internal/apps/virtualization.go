@@ -19,9 +19,9 @@ const smokeContainerDisk = "quay.io/kubevirt/cirros-container-disk-demo:" + kube
 // tells it to deploy virt-api, virt-controller, virt-handler and the rest.
 // The operator picks those images (and virt-launcher's) at runtime from its
 // own tag, so TestImageArchAudit sees only virt-operator; all of them have
-// amd64 + arm64 builds for v1.9.1 (checked with `docker manifest inspect`).
+// amd64 + arm64 builds for v1.10.0 (checked with `docker manifest inspect`).
 const (
-	kubevirtVersion   = "v1.9.1"
+	kubevirtVersion   = "v1.10.0"
 	kubevirtNamespace = "kubevirt"
 )
 
@@ -166,7 +166,7 @@ func kubevirtNotes(ctx context.Context, env *Env, _ string) {
 // image: field, the rest as *_IMAGE env values), so TestImageArchAudit sees
 // them all.
 const (
-	cdiVersion   = "v1.66.1"
+	cdiVersion   = "v1.67.0"
 	cdiNamespace = "cdi"
 )
 
