@@ -3,7 +3,7 @@ module github.com/rogerwesterbo/k8slocalcli
 go 1.27.5
 
 require (
-	github.com/gizak/termui/v3 v3.1.0
+	github.com/gizak/termui/v3 v3.2.0
 	github.com/spf13/cobra v1.10.2
 	golang.org/x/sys v0.51.0
 	sigs.k8s.io/yaml v1.6.0
